@@ -1,0 +1,582 @@
+# data file for the Fltk User Interface Designer (fluid)
+version 1.0402
+header_name {.h}
+code_name {.cpp}
+
+Function {make_window()} {open
+} {
+  Fl_Window operatorWindow {
+    label {Troubleshooting Assistant} callback OnMainWindowClose open
+    xywh {0 0 1280 800} type Double color 4076140288 resizable
+    code0 {operatorWindow->size_range(1024, 640);}
+  } {
+    Fl_Group headerBar {
+      comment {Barra superiore: titolo, navigazione (solo addestratore), utente, uscita} open
+      xywh {0 0 1280 60} box FLAT_BOX color 523789312
+    } {
+      Fl_Box appTitleBox {
+        label {Troubleshooting}
+        xywh {16 0 240 60} labelfont 1 labelsize 19 labelcolor 255 align 84
+      }
+      Fl_Button navDiagnostica {
+        label {Diagnostica} callback OnNavDiagnostica
+        xywh {262 8 122 44} type Radio box FLAT_BOX down_box FLAT_BOX value 1 color 523789312 selection_color 726433280 labelfont 1 labelsize 15 labelcolor 255
+      }
+      Fl_Button navStorico {
+        label {Storico} callback OnNavStorico
+        xywh {388 8 122 44} type Radio box FLAT_BOX down_box FLAT_BOX color 523789312 selection_color 726433280 labelfont 1 labelsize 15 labelcolor 255
+      }
+      Fl_Button navAllarmi {
+        label {Allarmi} callback OnNavAllarmi
+        xywh {514 8 122 44} type Radio box FLAT_BOX down_box FLAT_BOX color 523789312 selection_color 726433280 labelfont 1 labelsize 15 labelcolor 255
+      }
+      Fl_Button navProcedure {
+        label {Procedure} callback OnNavProcedure
+        xywh {640 8 122 44} type Radio box FLAT_BOX down_box FLAT_BOX color 523789312 selection_color 726433280 labelfont 1 labelsize 15 labelcolor 255
+      }
+      Fl_Button navCollegamenti {
+        label {Collegamenti} callback OnNavCollegamenti
+        xywh {766 8 122 44} type Radio box FLAT_BOX down_box FLAT_BOX color 523789312 selection_color 726433280 labelfont 1 labelsize 15 labelcolor 255
+      }
+      Fl_Button navUtenti {
+        label {Utenti} callback OnNavUtenti
+        xywh {892 8 122 44} type Radio box FLAT_BOX down_box FLAT_BOX color 523789312 selection_color 726433280 labelfont 1 labelsize 15 labelcolor 255
+      }
+      Fl_Box userBox {
+        xywh {1022 0 142 60} labelfont 1 labelsize 13 labelcolor 255 align 216
+      }
+      Fl_Button logoutButton {
+        label {Esci} callback OnLogout
+        xywh {1172 12 96 36} box FLAT_BOX color 726433280 labelfont 1 labelsize 16 labelcolor 255
+      }
+    }
+    Fl_Group pageDiagnostica {
+      comment {Pagina operatore: diagnostica guidata con albero decisionale} open
+      xywh {0 60 1280 710} box FLAT_BOX color 4076140288
+    } {
+      Fl_Group diagSearchPanel {
+        label {Ricerca allarme} open
+        xywh {16 76 300 678} box FLAT_BOX color 4294967040 labelfont 1 labelsize 15 labelcolor 523789312 align 21
+      } {
+        Fl_Box operatorNameBox {
+          xywh {32 108 268 44} box ROUNDED_BOX color 3924685312 labelfont 1 labelsize 15 labelcolor 523789312 align 84
+        }
+        Fl_Input alarmCodeInput {
+          label {Codice allarme} callback OnAlarmCodeEnter
+          xywh {32 194 160 40} box DOWN_BOX labelsize 14 align 5 when 8 textsize 20
+        }
+        Fl_Button searchButton {
+          label {Cerca} callback OnSearchButton
+          xywh {200 194 100 40} box UP_BOX color 358989824 labelfont 1 labelsize 16 labelcolor 255
+        }
+        Fl_Browser alarmListBrowser {
+          label {Elenco allarmi (doppio clic per aprire)} callback OnAlarmListSelect
+          xywh {32 264 268 474} box DOWN_BOX labelsize 14 align 5 when 6 textsize 16
+          class Fl_Hold_Browser
+        }
+      }
+      Fl_Group alarmCard {
+        label {Allarme} open
+        xywh {332 76 932 150} box FLAT_BOX color 4294967040 labelfont 1 labelsize 15 labelcolor 523789312 align 21
+      } {
+        Fl_Box alarmCodeBox {
+          xywh {348 102 400 36} labelfont 1 labelsize 26 labelcolor 56 align 84
+        }
+        Fl_Box severityBox {
+          xywh {900 102 348 34} box ROUNDED_BOX color 3924685312 labelfont 1 labelsize 15 labelcolor 56
+        }
+        Fl_Box alarmTitleBox {
+          label {Cerca un allarme per iniziare}
+          xywh {348 144 900 32} labelfont 0 labelsize 20 labelcolor 56 align 84
+        }
+        Fl_Box alarmDescBox {
+          xywh {348 180 900 40} labelfont 0 labelsize 14 labelcolor 1600350208 align 213
+        }
+      }
+      Fl_Group procedureCard {
+        label {Procedura} open
+        xywh {332 238 480 428} box FLAT_BOX color 4294967040 labelfont 1 labelsize 15 labelcolor 523789312 align 21
+      } {
+        Fl_Box procedureNameBox {
+          xywh {348 262 280 28} labelfont 0 labelsize 14 labelcolor 1600350208 align 84
+        }
+        Fl_Box stepNumberBox {
+          xywh {632 262 164 28} labelfont 1 labelsize 15 labelcolor 56 align 24
+        }
+        Fl_Progress stepProgress {
+          xywh {348 294 448 10} box FLAT_BOX color 3924685312 selection_color 358989824
+        }
+        Fl_Box stepTitleBox {
+          xywh {348 312 448 36} labelfont 1 labelsize 21 labelcolor 56 align 84
+        }
+        Fl_Output stepInstructionOutput {
+          xywh {348 352 448 130} type Multiline box FLAT_BOX color 4294967040 textsize 18
+          code0 {stepInstructionOutput->wrap(1);}
+        }
+        Fl_Group branchGroup {
+          comment {Pulsanti delle risposte (rami), creati a runtime} label {Domanda} open
+          xywh {348 488 448 106} box FLAT_BOX color 4093049344 labelfont 1 labelsize 15 labelcolor 523789312 align 85
+        } {
+        }
+        Fl_Box escalationBanner {
+          xywh {348 600 448 52} box FLAT_BOX color 3924685312 labelfont 1 labelsize 15 labelcolor 56 align 84
+        }
+      }
+      Fl_Group treePanel {
+        label {Albero decisionale (clic su un ramo per sceglierlo)} open
+        xywh {824 238 440 428} box FLAT_BOX color 4294967040 labelfont 1 labelsize 15 labelcolor 523789312 align 21
+      } {
+        Fl_Box decisionTree {
+          callback OnDecisionTreeClick
+          xywh {832 262 424 396} box FLAT_BOX color 4294967040
+          code0 {\#include "DecisionTree.h"}
+          class DecisionTreeView
+        }
+      }
+      Fl_Group actionBar {
+        open
+        xywh {332 678 932 76} box FLAT_BOX color 4294967040 labelfont 1 labelsize 15 labelcolor 523789312 align 21
+      } {
+        Fl_Button previousButton {
+          label {Indietro} callback OnAzionePrecedente
+          xywh {348 690 150 52} box UP_BOX color 3823627520 labelfont 0 labelsize 16 labelcolor 56
+        }
+        Fl_Button nextButton {
+          label {Avanti} callback OnAzioneSuccessiva
+          xywh {508 690 150 52} box UP_BOX color 358989824 labelfont 1 labelsize 16 labelcolor 255
+        }
+        Fl_Button solvedButton {
+          label {Risolto} callback OnAzioneRisolto
+          xywh {874 690 180 52} box UP_BOX color 779956736 labelfont 1 labelsize 16 labelcolor 255
+        }
+        Fl_Button notSolvedButton {
+          label {Non risolto} callback OnAzioneNonRisolto
+          xywh {1066 690 182 52} box UP_BOX color 3324520448 labelfont 1 labelsize 16 labelcolor 255
+        }
+      }
+    }
+    Fl_Group pageStorico {
+      comment {Storico delle diagnostiche} open
+      xywh {0 60 1280 710} box FLAT_BOX color 4076140288 hide
+    } {
+      Fl_Group historyToolbar {
+        open
+        xywh {16 76 1248 64} box FLAT_BOX color 4294967040 labelfont 1 labelsize 15 labelcolor 523789312 align 21
+      } {
+        Fl_Choice historyFilterChoice {
+          label {Esito} callback OnHistoryFilterChoice open
+          xywh {80 90 200 36} box DOWN_BOX down_box BORDER_BOX labelsize 14 align 4 textsize 16
+        } {
+        }
+        Fl_Input historySearchInput {
+          label {Allarme} callback OnHistorySearchEnter
+          xywh {370 90 180 36} box DOWN_BOX labelsize 14 align 4 when 8 textsize 16
+        }
+        Fl_Button historyRefreshButton {
+          label {Aggiorna} callback OnHistoryRefresh
+          xywh {566 90 130 36} box UP_BOX color 3823627520 labelfont 0 labelsize 16 labelcolor 56
+        }
+        Fl_Box historySummaryBox {
+          xywh {712 90 536 36} labelfont 0 labelsize 14 labelcolor 1600350208 align 24
+        }
+      }
+      Fl_Table historyTable {
+        open
+        xywh {16 152 1248 602} box DOWN_FRAME
+        code0 {\#include "UiTable.h"}
+        class SessionTable
+      } {
+      }
+    }
+    Fl_Group pageAllarmi {
+      comment {Gestione allarmi: inserimento, modifica, eliminazione} open
+      xywh {0 60 1280 710} box FLAT_BOX color 4076140288 hide
+    } {
+      Fl_Browser alarmsAdminBrowser {
+        label {Allarmi} callback OnAlarmsAdminSelect
+        xywh {16 100 420 654} box DOWN_BOX labelsize 14 align 5 when 6 textsize 16
+        class Fl_Hold_Browser
+      }
+      Fl_Group alarmForm {
+        label {Dettaglio allarme} open
+        xywh {452 76 812 678} box FLAT_BOX color 4294967040 labelfont 1 labelsize 15 labelcolor 523789312 align 21
+      } {
+        Fl_Input alarmEditCode {
+          label {Codice allarme}
+          xywh {472 130 240 36} box DOWN_BOX labelsize 14 align 5 textsize 16
+        }
+        Fl_Choice alarmEditSeverity {
+          label {Gravita} open
+          xywh {740 130 504 36} box DOWN_BOX down_box BORDER_BOX labelsize 14 align 5 textsize 16
+        } {
+        }
+        Fl_Input alarmEditTitle {
+          label {Titolo}
+          xywh {472 200 772 36} box DOWN_BOX labelsize 14 align 5 textsize 16
+        }
+        Fl_Input alarmEditDescription {
+          label {Descrizione / note}
+          xywh {472 270 772 150} type Multiline box DOWN_BOX labelsize 14 align 5 textsize 16
+          code0 {alarmEditDescription->wrap(1);}
+        }
+        Fl_Box alarmEditInfo {
+          xywh {472 432 772 28} labelfont 0 labelsize 14 labelcolor 1600350208 align 84
+        }
+        Fl_Button alarmNewButton {
+          label {Nuovo} callback OnAlarmNew
+          xywh {472 690 150 48} box UP_BOX color 3823627520 labelfont 0 labelsize 16 labelcolor 56
+        }
+        Fl_Button alarmSaveButton {
+          label {Salva} callback OnAlarmSave
+          xywh {636 690 150 48} box UP_BOX color 779956736 labelfont 1 labelsize 16 labelcolor 255
+        }
+        Fl_Button alarmDeleteButton {
+          label {Elimina} callback OnAlarmDelete
+          xywh {1094 690 150 48} box UP_BOX color 3324520448 labelfont 1 labelsize 16 labelcolor 255
+        }
+      }
+    }
+    Fl_Group pageProcedure {
+      comment {Editor delle procedure ad albero} open
+      xywh {0 60 1280 710} box FLAT_BOX color 4076140288 hide
+    } {
+      Fl_Browser procedureAdminBrowser {
+        label {Procedure} callback OnProcedureAdminSelect
+        xywh {16 100 260 480} box DOWN_BOX labelsize 14 align 5 when 6 textsize 16
+        class Fl_Hold_Browser
+      }
+      Fl_Input procedureNameInput {
+        label {Nome procedura}
+        xywh {16 610 260 36} box DOWN_BOX labelsize 14 align 5 textsize 16
+      }
+      Fl_Button procedureNewButton {
+        label {Nuova} callback OnProcedureNew
+        xywh {16 660 84 44} box UP_BOX color 3823627520 labelfont 0 labelsize 16 labelcolor 56
+      }
+      Fl_Button procedureSaveButton {
+        label {Salva} callback OnProcedureSave
+        xywh {104 660 84 44} box UP_BOX color 779956736 labelfont 1 labelsize 16 labelcolor 255
+      }
+      Fl_Button procedureDeleteButton {
+        label {Elimina} callback OnProcedureDelete
+        xywh {192 660 84 44} box UP_BOX color 3324520448 labelfont 1 labelsize 16 labelcolor 255
+      }
+      Fl_Group editorTreePanel {
+        label {Albero della procedura: clic su un nodo per modificarlo} open
+        xywh {292 76 560 678} box FLAT_BOX color 4294967040 labelfont 1 labelsize 15 labelcolor 523789312 align 21
+      } {
+        Fl_Box editTree {
+          callback OnEditTreeClick
+          xywh {300 102 544 590} box FLAT_BOX color 4294967040
+          code0 {\#include "DecisionTree.h"}
+          class DecisionTreeView
+        }
+        Fl_Button stepNewRootButton {
+          label {+ Nuovo passo (non collegato)} callback OnStepNewRoot
+          xywh {300 702 270 40} box UP_BOX color 3823627520 labelfont 0 labelsize 16 labelcolor 56
+        }
+        Fl_Box editorHintBox {
+          xywh {580 702 264 40} labelfont 0 labelsize 12 labelcolor 1600350208 align 148
+        }
+      }
+      Fl_Group stepForm {
+        label {Passo selezionato} open
+        xywh {868 76 396 330} box FLAT_BOX color 4294967040 labelfont 1 labelsize 15 labelcolor 523789312 align 21
+      } {
+        Fl_Spinner stepEditOrder {
+          label {N.}
+          xywh {884 118 70 32} labelsize 13 align 5 minimum 1 maximum 999 textsize 15 value 1
+        }
+        Fl_Input stepEditTitle {
+          label {Titolo}
+          xywh {962 118 286 32} box DOWN_BOX labelsize 13 align 5 textsize 15
+        }
+        Fl_Input stepEditInstruction {
+          label {Istruzione (cosa deve fare l'operatore)}
+          xywh {884 172 364 78} type Multiline box DOWN_BOX labelsize 13 align 5 textsize 15
+          code0 {stepEditInstruction->wrap(1);}
+        }
+        Fl_Input stepEditQuestion {
+          label {Domanda all'operatore (es. La spia e' accesa?)}
+          xywh {884 272 364 32} box DOWN_BOX labelsize 13 align 5 textsize 15
+        }
+        Fl_Check_Button stepEditEscalation {
+          label {Escalation richiesta}
+          xywh {884 314 180 30} down_box DOWN_BOX labelsize 14
+        }
+        Fl_Choice stepEditRole {
+          label {Ruolo} open
+          xywh {1110 314 138 30} box DOWN_BOX down_box BORDER_BOX labelsize 13 align 4 textsize 14
+        } {
+        }
+        Fl_Button stepSaveButton {
+          label {Salva passo} callback OnStepSave
+          xywh {884 356 170 40} box UP_BOX color 779956736 labelfont 1 labelsize 16 labelcolor 255
+        }
+        Fl_Button stepDeleteButton {
+          label {Elimina passo} callback OnStepDelete
+          xywh {1078 356 170 40} box UP_BOX color 3324520448 labelfont 1 labelsize 16 labelcolor 255
+        }
+      }
+      Fl_Group branchPanel {
+        label {Risposte dell'operatore (diramazioni)} open
+        xywh {868 418 396 336} box FLAT_BOX color 4294967040 labelfont 1 labelsize 15 labelcolor 523789312 align 21
+      } {
+        Fl_Browser branchesBrowser {
+          callback OnBranchSelect
+          xywh {884 446 364 116} box DOWN_BOX labelsize 14 align 5 when 6 textsize 14
+          class Fl_Hold_Browser
+        }
+        Fl_Input branchLabelInput {
+          label {Risposta}
+          xywh {884 588 170 32} box DOWN_BOX labelsize 13 align 5 textsize 15
+        }
+        Fl_Choice branchTargetChoice {
+          label {Porta a} open
+          xywh {1062 588 186 32} box DOWN_BOX down_box BORDER_BOX labelsize 13 align 5 textsize 14
+        } {
+        }
+        Fl_Button branchAddButton {
+          label {Aggiungi} callback OnBranchAdd
+          xywh {884 628 116 34} box UP_BOX color 3823627520 labelfont 0 labelsize 14 labelcolor 56
+        }
+        Fl_Button branchUpdateButton {
+          label {Modifica} callback OnBranchUpdate
+          xywh {1008 628 116 34} box UP_BOX color 3823627520 labelfont 0 labelsize 14 labelcolor 56
+        }
+        Fl_Button branchDeleteButton {
+          label {Rimuovi} callback OnBranchDelete
+          xywh {1132 628 116 34} box UP_BOX color 3823627520 labelfont 0 labelsize 14 labelcolor 56
+        }
+        Fl_Button addAnswerNewStepButton {
+          label {+ Risposta che porta a un NUOVO passo} callback OnAddAnswerNewStep
+          xywh {884 670 364 36} box UP_BOX color 358989824 labelfont 1 labelsize 15 labelcolor 255
+        }
+        Fl_Button addAnswerResolvedButton {
+          label {+ Risposta: Risolto} callback OnAddAnswerResolved
+          xywh {884 712 178 34} box UP_BOX color 779956736 labelfont 1 labelsize 13 labelcolor 255
+        }
+        Fl_Button addAnswerEscalationButton {
+          label {+ Risposta: Escalation} callback OnAddAnswerEscalation
+          xywh {1070 712 178 34} box UP_BOX color 3324520448 labelfont 1 labelsize 13 labelcolor 255
+        }
+      }
+    }
+    Fl_Group pageCollegamenti {
+      comment {Collegamento allarmi - procedure} open
+      xywh {0 60 1280 710} box FLAT_BOX color 4076140288 hide
+    } {
+      Fl_Browser linkAlarmBrowser {
+        label {Allarmi}
+        xywh {16 100 380 560} box DOWN_BOX labelsize 14 align 5 textsize 16
+        class Fl_Hold_Browser
+      }
+      Fl_Browser linkProcedureBrowser {
+        label {Procedure}
+        xywh {412 100 380 560} box DOWN_BOX labelsize 14 align 5 textsize 16
+        class Fl_Hold_Browser
+      }
+      Fl_Button linkButton {
+        label {Collega allarme e procedura selezionati} callback OnLinkCollega
+        xywh {16 676 776 52} box UP_BOX color 358989824 labelfont 1 labelsize 16 labelcolor 255
+      }
+      Fl_Browser linkExistingBrowser {
+        label {Collegamenti esistenti}
+        xywh {808 100 456 560} box DOWN_BOX labelsize 14 align 5 textsize 16
+        class Fl_Hold_Browser
+      }
+      Fl_Button unlinkButton {
+        label {Scollega selezionato} callback OnLinkScollega
+        xywh {808 676 456 52} box UP_BOX color 3324520448 labelfont 1 labelsize 16 labelcolor 255
+      }
+    }
+    Fl_Group pageUtenti {
+      comment {Gestione utenti e registro accessi (solo addestratore)} open
+      xywh {0 60 1280 710} box FLAT_BOX color 4076140288 hide
+    } {
+      Fl_Browser usersBrowser {
+        label {Utenti} callback OnUsersSelect
+        xywh {16 100 420 654} box DOWN_BOX labelsize 14 align 5 when 6 textsize 16
+        class Fl_Hold_Browser
+      }
+      Fl_Group userForm {
+        label {Dettaglio utente} open
+        xywh {452 76 812 350} box FLAT_BOX color 4294967040 labelfont 1 labelsize 15 labelcolor 523789312 align 21
+      } {
+        Fl_Input userEditUsername {
+          label {Nome utente}
+          xywh {472 130 300 36} box DOWN_BOX labelsize 14 align 5 textsize 16
+        }
+        Fl_Input userEditFullName {
+          label {Nome e cognome}
+          xywh {800 130 444 36} box DOWN_BOX labelsize 14 align 5 textsize 16
+        }
+        Fl_Choice userEditRole {
+          label {Ruolo} open
+          xywh {472 200 300 36} box DOWN_BOX down_box BORDER_BOX labelsize 14 align 5 textsize 16
+        } {
+        }
+        Fl_Check_Button userEditActive {
+          label {Account attivo}
+          xywh {800 200 220 36} down_box DOWN_BOX labelsize 15
+        }
+        Fl_Input userEditPassword {
+          label {Nuova password}
+          xywh {472 270 300 36} type Secret box DOWN_BOX labelsize 14 align 5 textsize 16
+        }
+        Fl_Input userEditConfirm {
+          label {Conferma password}
+          xywh {800 270 300 36} type Secret box DOWN_BOX labelsize 14 align 5 textsize 16
+        }
+        Fl_Box userEditInfo {
+          xywh {472 312 772 28} labelfont 0 labelsize 13 labelcolor 1600350208 align 84
+        }
+        Fl_Button userNewButton {
+          label {Nuovo} callback OnUserNew
+          xywh {472 362 150 48} box UP_BOX color 3823627520 labelfont 0 labelsize 16 labelcolor 56
+        }
+        Fl_Button userSaveButton {
+          label {Salva} callback OnUserSave
+          xywh {636 362 150 48} box UP_BOX color 779956736 labelfont 1 labelsize 16 labelcolor 255
+        }
+      }
+      Fl_Browser accessLogBrowser {
+        label {Registro accessi (ultimi 200 eventi)}
+        xywh {452 462 812 292} box DOWN_BOX labelsize 14 align 5 textsize 14
+        class Fl_Hold_Browser
+      }
+    }
+    Fl_Box statusBox {
+      label {Pronto}
+      xywh {0 770 1280 30} box FLAT_BOX color 3924685312 labelsize 13 labelcolor 1600350208 align 84
+    }
+  }
+}
+
+Function {make_escalation_window()} {open
+} {
+  Fl_Window escalationWindow {
+    label {Escalation} open
+    xywh {0 0 560 460} type Double color 4294967040 modal
+  } {
+    Fl_Box escalationHeader {
+      label {Problema non risolto: escalation}
+      xywh {0 0 560 56} box FLAT_BOX color 3324520448 labelfont 1 labelsize 18 labelcolor 255
+    }
+    Fl_Box escalationInfoBox {
+      xywh {20 68 520 60} labelfont 0 labelsize 15 labelcolor 56 align 149
+    }
+    Fl_Choice escalationRoleChoice {
+      label {Inoltra a} open
+      xywh {20 156 320 36} box DOWN_BOX down_box BORDER_BOX labelsize 14 align 5 textsize 16
+    } {
+    }
+    Fl_Input escalationNotesInput {
+      label {Note per il tecnico}
+      xywh {20 222 520 150} type Multiline box DOWN_BOX labelsize 14 align 5 textsize 16
+      code0 {escalationNotesInput->wrap(1);}
+    }
+    Fl_Button escalationCancelButton {
+      label {Annulla} callback OnEscalationCancel
+      xywh {20 392 160 48} box UP_BOX color 3823627520 labelfont 0 labelsize 16 labelcolor 56
+    }
+    Fl_Button escalationConfirmButton {
+      label {Registra escalation} callback OnEscalationConfirm
+      xywh {300 392 240 48} box UP_BOX color 3324520448 labelfont 1 labelsize 16 labelcolor 255
+    }
+  }
+}
+
+Function {make_login_window()} {open
+} {
+  Fl_Window loginWindow {
+    label {Accesso} callback OnLoginWindowClose open
+    xywh {0 0 520 640} type Double color 4294967040
+  } {
+    Fl_Box loginHeader {
+      label {Troubleshooting Assistant}
+      xywh {0 0 520 72} box FLAT_BOX color 523789312 labelfont 1 labelsize 20 labelcolor 255
+    }
+    Fl_Box loginSubtitle {
+      label {Seleziona il ruolo e il tuo account}
+      xywh {24 82 472 28} labelfont 0 labelsize 15 labelcolor 1600350208 align 84
+    }
+    Fl_Button loginRoleOperatorButton {
+      label {Operatore} callback OnLoginRoleOperator
+      xywh {24 118 230 52} type Radio box FLAT_BOX down_box FLAT_BOX value 1 color 3924685312 selection_color 523789312 labelfont 1 labelsize 17 labelcolor 56
+    }
+    Fl_Button loginRoleTrainerButton {
+      label {Addestratore} callback OnLoginRoleTrainer
+      xywh {266 118 230 52} type Radio box FLAT_BOX down_box FLAT_BOX color 3924685312 selection_color 1244425984 labelfont 1 labelsize 17 labelcolor 56
+    }
+    Fl_Browser loginAccountBrowser {
+      label {Account} callback OnLoginAccountSelect
+      xywh {24 204 472 180} box DOWN_BOX labelsize 14 align 5 when 6 textsize 17
+      class Fl_Hold_Browser
+    }
+    Fl_Input loginPasswordInput {
+      label {Password} callback OnLoginPasswordEnter
+      xywh {24 414 472 40} type Secret box DOWN_BOX labelsize 14 align 5 when 8 textsize 18
+    }
+    Fl_Box loginMessageBox {
+      xywh {24 458 472 32} labelfont 1 labelsize 14 labelcolor 3324520448 align 149
+    }
+    Fl_Button loginExitButton {
+      label {Chiudi} callback OnLoginExit
+      xywh {24 498 160 52} box UP_BOX color 3823627520 labelfont 0 labelsize 16 labelcolor 56
+    }
+    Fl_Button loginButton {
+      label {Accedi} callback OnLoginButton
+      xywh {204 498 292 52} box UP_BOX color 358989824 labelfont 1 labelsize 16 labelcolor 255
+    }
+    Fl_Box loginGuestSeparator {
+      label {oppure}
+      xywh {24 556 472 20} labelsize 13 labelcolor 1600350208
+    }
+    Fl_Button loginGuestButton {
+      label {Entra come ospite (solo diagnostica)} callback OnLoginGuest
+      xywh {24 580 472 44} box UP_BOX color 3924685312 labelfont 1 labelsize 15 labelcolor 523789312
+    }
+  }
+}
+
+Function {make_setup_window()} {open
+} {
+  Fl_Window setupWindow {
+    label {Primo avvio} callback OnSetupWindowClose open
+    xywh {0 0 460 520} type Double color 4294967040
+  } {
+    Fl_Box setupHeader {
+      label {Primo avvio}
+      xywh {0 0 460 72} box FLAT_BOX color 523789312 labelfont 1 labelsize 20 labelcolor 255
+    }
+    Fl_Box setupInfoBox {
+      label {Nessun account addestratore presente. Crea il primo: potra' poi creare gli altri utenti.}
+      xywh {24 80 412 60} labelfont 0 labelsize 14 labelcolor 1600350208 align 149
+    }
+    Fl_Input setupUserInput {
+      label {Nome utente}
+      xywh {24 170 412 36} box DOWN_BOX labelsize 14 align 5 textsize 16
+    }
+    Fl_Input setupFullNameInput {
+      label {Nome e cognome}
+      xywh {24 236 412 36} box DOWN_BOX labelsize 14 align 5 textsize 16
+    }
+    Fl_Input setupPasswordInput {
+      label {Password (almeno 6 caratteri)}
+      xywh {24 302 412 36} type Secret box DOWN_BOX labelsize 14 align 5 textsize 16
+    }
+    Fl_Input setupConfirmInput {
+      label {Conferma password}
+      xywh {24 368 412 36} type Secret box DOWN_BOX labelsize 14 align 5 textsize 16
+    }
+    Fl_Button setupExitButton {
+      label {Chiudi} callback OnSetupExit
+      xywh {24 440 140 52} box UP_BOX color 3823627520 labelfont 0 labelsize 16 labelcolor 56
+    }
+    Fl_Button setupCreateButton {
+      label {Crea account} callback OnSetupCreate
+      xywh {196 440 240 52} box UP_BOX color 779956736 labelfont 1 labelsize 16 labelcolor 255
+    }
+  }
+}

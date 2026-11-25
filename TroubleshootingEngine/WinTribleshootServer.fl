@@ -1,0 +1,164 @@
+/* WinTribleshootServer.flt - Interfaccia grafica per il server di troubleshooting
+ * Progettata con FLTK (Fast Light Toolkit) 
+ */
+
+#include <FL/Fl_Window.H>
+#include <FL/Fl_Double_Window.H>
+#include <FL/Fl_Group.H>
+#include <FL/Fl_Label.H>
+#include <FL/Fl_Input.H>
+#include <FL/Fl_Button.H>
+#include <FL/Fl_Hold_Browser.H>
+#include <FL/Fl_Value_Output.H>
+#include <FL/Fl_Spinner.H>
+#include <FL/Fl_Check_Button.H>
+#include <FL/Fl_Menu_Bar.H>
+
+/* Gruppo principale del window - Container per tutte le componenti UI */
+extern Fl_Double_Window *WinTribleshootServerWindow;
+
+/* Intestazione con titolo e status del server */
+extern Fl_Group *titleGroup;
+extern Fl_Box *tribooltTitleBox;
+extern Fl_Input *portInput;
+
+/* Sezione "Allarmi in attesa" - Lista degli allarmi senza procedura associata */
+extern Fl_Group *pendingAlarmsSection;
+extern Fl_Hold_Browser *pendingAlarmBrowser;
+extern Fl_Button *addProcedureButton;
+
+/* Sezione "Procedure Attive" - Monitoraggio procedure di troubleshooting in corso */
+extern Fl_Group *activeProceduresSection;
+extern Fl_Table_Row *procedureTable;
+extern Fl_Choice *procedureSelectChoice;
+
+/* Sezione "Riassunto delle sessioni" - Cronologia recentee troubleshooting completate */
+extern Fl_Group *sessionsSection;
+extern Fl_Hold_Browser *sessionHistoryBrowser;
+
+/* Sezione "Stato del server" - Informazioni tecniche e controlli */
+extern Fl_Group *statusSection;
+extern Fl_Output *serverStatusOutput;
+extern Fl_Value_Input *portValueInput;
+extern Fl_Check_Button *autoResolveCheck;
+extern Fl_Input *statusLogInput;
+extern Fl_Menu_ *ServerMenu;
+
+/* Callback per il menu del server */
+extern void OnTribleshootMenu(Fl_Menu_*, void*);
+
+/* Funzione per creare la finestra principale dell'interfaccia */
+Fl_Double_Window* make_TribleshootServerWindow() {
+    
+    // Crea finestra principale (300x450)
+    Fl_Double_Window *window = new Fl_Double_Window(500, 600, "Tribleshooting Server Interface");
+    
+    /* Intestazione */
+    titleGroup = new Fl_Group(10, 10, 250, 40);
+    tribooltTitleBox = new Fl_Box(15, 20, 240, 20, "Tribleshooting Server");
+    portInput = new Fl_Input(270, 18, 130, 60);
+    window->add(tribooltTitleBox);
+    window->add(portInput);
+    
+    /* Menu */
+    Fl_Menu_Bar *menuBar = new Fl_Menu_Bar(0, 0, 500, 30);
+    Fl_Menu_Item *serverMenu[] = {
+        new Fl_Menu_Item("Serve", "s", "Inizia server", OnTribleshootMenu),
+        new Fl_Menu_Item("Stop", NULL, NULL, OnTribleshootMenu),
+        new Fl_Menu_Item("Chiudi", NULL, NULL, OnTribleshootMenu),
+        nullptr
+    };
+    ServerMenu = menuBar->append(serverMenu);
+    window->add(menuBar);
+    
+    /* Sezione: Allarmi in attesa */
+    pendingAlarmsSection = new Fl_Group(10, 50, 480, 120);
+    pendingAlarmsSection->begin();
+    pendingAlarmsSection->label_icon("⏳", "Allarmi In Attesa");
+    Fl_Label *pendingLabel = new Fl_Label(15, 20, 470, 30, "Lista allarmi senza procedura associata:");
+    pendingAlarmBrowser = new Fl_Hold_Browser(30, 60, 150, 80);
+    addProcedureButton = new Fl_Button(200, 60, 120, 40, "Aggiungi procedura");
+    pendingAlarmsSection->end();
+    
+    /* Sezione: Procedure Attive */
+    activeProceduresSection = new Fl_Group(10, 190, 480, 150);
+    activeProceduresSection->begin();
+    activeProceduresSection->label_icon("▶", "Procedure Attive");
+    procedureTable = new ProcedureTable(20, 70, 460, 110); // Definizione tabella
+    procedureSelectChoice = new Fl_Choice(350, 50, 110, 30, "Seleziona procedura");
+    activeProceduresSection->end();
+    
+    /* Sezione: Riassunto sessioni */
+    sessionsSection = new Fl_Group(10, 360, 480, 120);
+    sessionsSection->begin();
+    sessionsSection->label_icon("📊", "Sessioni Risolte");
+    sessionHistoryBrowser = new Fl_Hold_Browser(30, 50, 440, 70);
+    sessionsSection->end();
+    
+    /* Sezione: Stato server */
+    statusSection = new Fl_Group(10, 490, 480, 80);
+    statusSection->begin();
+    statusSection->label_icon("🖥️", "Stato Server");
+    serverStatusOutput = new Fl_Value_Output(25, 65, 80, 30); // STATUS: ONLINE (OK)
+    portValueInput = new Fl_Spinner(105, 65, 50, 30, 8080);
+    autoResolveCheck = new Fl_Check_Button(230, 40, 150, 30, "Autorisoluzione automatica");
+    
+    /* Box con log */
+    Fl_Box *logBox = new Fl_Box(10, 65, 480, 30);
+    statusLogInput = new Fl_Input(110, 95, 460, 20, "Log:", true); // Solo lettura
+    
+    statusSection->end();
+    
+    window->begin();
+    window->add(titleGroup);
+    window->add(menuBar);
+    window->add(pendingAlarmsSection);
+    window->add(activeProceduresSection);
+    window->add(sessionsSection);
+    window->add(statusSection);
+    window->end();
+    
+    return window;
+}
+
+/* Funzione per gestire l'avvio del server */
+void OnTribleshootMenu(Fl_Menu_*, void*) {
+    int port = 8080;
+    
+    // Leggi porta dal input o usa default
+    char buf[32];
+    Fl_Input *input = FindChild<Fl_Input>(*WinTribleshootServerWindow->children());
+    if (input) {
+        std::string portStr = input->value();
+        port = atoi(portStr.c_str());
+    }
+    
+    // Avvia il server HTTP
+    TribooltClient client;
+    client.Start("http://localhost:" + std::to_string(port));
+    
+    // Notifica al main window che il server è avviato
+    if (WinTribleshootServerWindow) {
+        WinTribleshootServerWindow->show();
+    }
+}
+
+/* Funzione per gestire lo stop del server */
+void OnTribleshootMenuStop(Fl_Menu_*, void*) {
+    TribooltClient client;
+    
+    // Ferma il client
+    client.Stop();
+    
+    // Aggiorna status visivo
+    std::ostringstream oss;
+    oss << "Server ferato: Port " << 8080;
+    WinTribleshootServerWindow->value(oss.str().c_str());
+}
+
+/* Funzione per gestire la chiusura del window */
+void OnTribootshuitMenuClose(Fl_Menu_*, void*) {
+    // Pulisci tutte le risorse
+    WinTribleshootServerWindow->close();
+    delete WinTribshootServerWindow;
+}

@@ -1,0 +1,18 @@
+.vs/
+x64/
+*/x64/
+*.user
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.tlog
+build/
+
+# dati locali e librerie: non pubblicare
+*.sqlite
+*.sqlite-journal
+*.db
+*.dll
+AGENTS.md
+.opencode/
