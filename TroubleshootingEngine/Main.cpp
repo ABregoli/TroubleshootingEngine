@@ -27,12 +27,17 @@
 #include <map>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 
 #include "UiTroubleshootingEngine.h"
 #include "SqlObj.h"
 #include "UiTable.h"
 #include "Auth.h"
 #include "DecisionTree.h"
+#include "Settings.h"
+#include "Credentials.h"
+#include "Net.h"
+#include "Sync.h"
 
 #include <FL/fl_ask.H>
 
@@ -874,207 +879,54 @@ std::vector<SessionRow> listSessions(sqlite3* db, const std::string& codeFilter)
 ******************* UTENTI E ACCESSI *********************
 *********************************************************/
 
-const char* ROLE_OPERATORE = "operatore";
-const char* ROLE_ADDESTRATORE = "addestratore";
-
-struct User
-{
-    int id = 0;
-    std::string username;
-    std::string fullName;
-    std::string role = "operatore";
-    bool active = true;
-    std::string lastLogin;
-    bool guest = false;             // accesso ospite: nessun account, solo diagnostica
-
-    bool isTrainer() const { return !guest && role == "addestratore"; }
-    bool loggedIn() const { return id > 0 || guest; }
-    std::string displayName() const { return fullName.empty() ? username : fullName; }
-};
-
 std::string roleLabel(const std::string& role)
 {
     return role == "addestratore" ? "Addestratore" : "Operatore";
 }
 
-User readUser(sqlite3_stmt* stmt)
+/* Utenti, password e registro accessi passano dal servizio credenziali (Credentials.h), che usa
+   l'archivio scelto in Impostazioni (database locale, file SQLite esterno, ODBC, server) e, se l'archivio
+   non risponde, la cache locale per lavorare offline. */
+
+AppSettings appSettings;            // impostazioni lette all'avvio (TroubleshootingEngine.ini)
+CredentialService credentials;      // archivio credenziali in uso
+tesync::SyncServer syncServer;      // modalita' server
+tesync::SyncClient syncClient;      // modalita' client
+
+std::vector<User> listUsers() { return credentials.listUsers(); }
+
+User findUserById(int id)
 {
     User u;
-    u.id = sqlite3_column_int(stmt, 0);
-    u.username = getColumnString(stmt, 1);
-    u.fullName = getColumnString(stmt, 2);
-    u.role = getColumnString(stmt, 3);
-    u.active = sqlite3_column_int(stmt, 4) != 0;
-    u.lastLogin = getColumnString(stmt, 5);
-    return u;
-}
-
-#define USER_COLUMNS "id, username, full_name, role, active, last_login"
-
-std::vector<User> listUsers(sqlite3* db)
-{
-    std::vector<User> users;
-    sqlite3_stmt* stmt = prepare(db, "SELECT " USER_COLUMNS " FROM users ORDER BY active DESC, username");
-    if(!stmt) return users;
-    while(sqlite3_step(stmt) == SQLITE_ROW)
-        users.push_back(readUser(stmt));
-    sqlite3_finalize(stmt);
-    return users;
-}
-
-User findUserById(sqlite3* db, int id)
-{
-    User u; u.id = 0;
-    sqlite3_stmt* stmt = prepare(db, "SELECT " USER_COLUMNS " FROM users WHERE id=?");
-    if(!stmt) return u;
-    sqlite3_bind_int(stmt, 1, id);
-    if(sqlite3_step(stmt) == SQLITE_ROW) u = readUser(stmt);
-    sqlite3_finalize(stmt);
+    if (id <= 0 || !credentials.findUserById(id, u)) { u = User(); u.id = 0; }
     return u;
 }
 
 /** @brief utente dal nome (senza distinzione maiuscole/minuscole); id = 0 se non esiste */
-User findUserByName(sqlite3* db, const std::string& username)
+User findUserByName(const std::string& username)
 {
-    User u; u.id = 0;
-    sqlite3_stmt* stmt = prepare(db, "SELECT " USER_COLUMNS " FROM users WHERE username = ? COLLATE NOCASE");
-    if(!stmt) return u;
-    sqlite3_bind_text(stmt, 1, username.c_str(), -1, SQLITE_TRANSIENT);
-    if(sqlite3_step(stmt) == SQLITE_ROW) u = readUser(stmt);
-    sqlite3_finalize(stmt);
+    User u;
+    if (!credentials.findUserByName(username, u)) { u = User(); u.id = 0; }
     return u;
 }
 
-int countActiveTrainers(sqlite3* db)
+/** @brief numero di addestratori attivi; -1 se l'archivio non risponde e non c'e' cache */
+int countActiveTrainers() { return credentials.countActiveTrainers(); }
+
+bool createUser(User& user, const std::string& password) { return credentials.createUser(user, password); }
+bool updateUser(const User& user) { return credentials.updateUser(user); }
+bool setUserPassword(int userId, const std::string& password) { return credentials.setPassword(userId, password); }
+
+/** @brief registra un evento di accesso: LOGIN, LOGIN_FALLITO, LOGIN_OFFLINE, LOGOUT, LOGIN_OSPITE */
+void logAccess(int userId, const std::string& username, const std::string& event)
 {
-    return queryInt(db, "SELECT COUNT(*) FROM users WHERE role='addestratore' AND active=1");
+    credentials.logAccess(userId, username, event);
 }
 
-bool createUser(sqlite3* db, User& user, const std::string& password)
-{
-    sqlite3_stmt* stmt = prepare(db,
-        "INSERT INTO users (username, full_name, role, password_hash, active, created_at) "
-        "VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))");
-    if(!stmt) return false;
-    std::string hash = auth::hashPassword(password);
-    sqlite3_bind_text(stmt, 1, user.username.c_str(), -1, SQLITE_TRANSIENT);
-    bindTextOrNull(stmt, 2, user.fullName);
-    sqlite3_bind_text(stmt, 3, user.role.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 4, hash.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int(stmt, 5, user.active ? 1 : 0);
-    bool ok = stepDone(stmt);
-    if(ok) user.id = static_cast<int>(sqlite3_last_insert_rowid(db));
-    return ok;
-}
+std::vector<AccessEvent> listAccessLog(int limit) { return credentials.listAccessLog(limit); }
 
-bool updateUser(sqlite3* db, const User& user)
-{
-    sqlite3_stmt* stmt = prepare(db, "UPDATE users SET username=?, full_name=?, role=?, active=? WHERE id=?");
-    if(!stmt) return false;
-    sqlite3_bind_text(stmt, 1, user.username.c_str(), -1, SQLITE_TRANSIENT);
-    bindTextOrNull(stmt, 2, user.fullName);
-    sqlite3_bind_text(stmt, 3, user.role.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int(stmt, 4, user.active ? 1 : 0);
-    sqlite3_bind_int(stmt, 5, user.id);
-    return stepDone(stmt);
-}
-
-bool setUserPassword(sqlite3* db, int userId, const std::string& password)
-{
-    sqlite3_stmt* stmt = prepare(db, "UPDATE users SET password_hash=? WHERE id=?");
-    if(!stmt) return false;
-    std::string hash = auth::hashPassword(password);
-    sqlite3_bind_text(stmt, 1, hash.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int(stmt, 2, userId);
-    return stepDone(stmt);
-}
-
-/** @brief registra un evento di accesso: LOGIN, LOGIN_FALLITO, LOGOUT */
-void logAccess(sqlite3* db, int userId, const std::string& username, const std::string& event)
-{
-    sqlite3_stmt* stmt = prepare(db,
-        "INSERT INTO access_log (user_id, username, event, timestamp) VALUES (?, ?, ?, datetime('now','localtime'))");
-    if(!stmt) return;
-    if(userId > 0) sqlite3_bind_int(stmt, 1, userId); else sqlite3_bind_null(stmt, 1);
-    sqlite3_bind_text(stmt, 2, username.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 3, event.c_str(), -1, SQLITE_TRANSIENT);
-    stepDone(stmt);
-}
-
-/** @brief verifica le credenziali; registra l'esito in access_log
-*
-* Restituisce true e riempie user se nome e password sono corretti e l'account e' attivo.
-* message contiene il motivo del rifiuto.
-*/
-bool verifyLogin(sqlite3* db, const std::string& username, const std::string& password, User& user, std::string& message)
-{
-    user = User(); user.id = 0;
-    std::string storedHash;
-
-    sqlite3_stmt* stmt = prepare(db, "SELECT " USER_COLUMNS ", password_hash FROM users WHERE username = ? COLLATE NOCASE");
-    if(!stmt){ message = "Errore del database"; return false; }
-    sqlite3_bind_text(stmt, 1, username.c_str(), -1, SQLITE_TRANSIENT);
-    bool found = sqlite3_step(stmt) == SQLITE_ROW;
-    if(found){
-        user = readUser(stmt);
-        storedHash = getColumnString(stmt, 6);
-    }
-    sqlite3_finalize(stmt);
-
-    // la password viene verificata anche per utenti inesistenti, per non rivelare quali nomi esistono
-    bool passwordOk = auth::verifyPassword(password, found ? storedHash :
-        "pbkdf2_sha256$60000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000");
-
-    if(!found || !passwordOk){
-        logAccess(db, found ? user.id : 0, username, "LOGIN_FALLITO");
-        message = "Nome utente o password non corretti";
-        user = User(); user.id = 0;
-        return false;
-    }
-    if(!user.active){
-        logAccess(db, user.id, username, "LOGIN_FALLITO");
-        message = "Account disattivato: rivolgersi a un addestratore";
-        user = User(); user.id = 0;
-        return false;
-    }
-
-    logAccess(db, user.id, user.username, "LOGIN");
-    sqlite3_stmt* upd = prepare(db, "UPDATE users SET last_login = datetime('now','localtime') WHERE id=?");
-    if(upd){
-        sqlite3_bind_int(upd, 1, user.id);
-        stepDone(upd);
-    }
-    message.clear();
-    return true;
-}
-
-struct AccessEvent
-{
-    std::string timestamp;
-    std::string username;
-    std::string fullName;
-    std::string event;
-};
-
-std::vector<AccessEvent> listAccessLog(sqlite3* db, int limit)
-{
-    std::vector<AccessEvent> events;
-    sqlite3_stmt* stmt = prepare(db,
-        "SELECT l.timestamp, l.username, u.full_name, l.event FROM access_log l "
-        "LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT ?");
-    if(!stmt) return events;
-    sqlite3_bind_int(stmt, 1, limit);
-    while(sqlite3_step(stmt) == SQLITE_ROW){
-        AccessEvent e;
-        e.timestamp = getColumnString(stmt, 0);
-        e.username = getColumnString(stmt, 1);
-        e.fullName = getColumnString(stmt, 2);
-        e.event = getColumnString(stmt, 3);
-        events.push_back(e);
-    }
-    sqlite3_finalize(stmt);
-    return events;
-}
+/** @brief ultimo errore dell'archivio credenziali (per i messaggi all'utente) */
+const char* credError() { return credentials.lastError.c_str(); }
 
 
 /********************************************************
@@ -1094,7 +946,10 @@ int getUserVersion(sqlite3* db)
 * v3: utenti con login (users), registro accessi (access_log), utente della sessione diagnostica
 * v4: rami dei passi (step_branches) per l'albero decisionale, percorso seguito nella sessione
 * v5: domanda posta all'operatore in ogni passo (procedure_steps.question)
+* v6: sincronizzazione client/server (te_sync, uuid e sync_pending in diagnostic_sessions e access_log),
+*     cache degli account per l'accesso offline (cached_users)
 */
+bool EnsureSyncTriggers(sqlite3* db);
 bool MigrateDatabase(sqlite3* db)
 {
     int version = getUserVersion(db);
@@ -1262,6 +1117,102 @@ bool MigrateDatabase(sqlite3* db)
         std::cout << "Database migrato alla versione 5\n";
     }
 
+    if(getUserVersion(db) < 6){
+        const char* migrationV6 =
+        R"(
+        BEGIN TRANSACTION;
+        CREATE TABLE IF NOT EXISTS te_sync
+        (
+            key TEXT PRIMARY KEY,
+            value INTEGER NOT NULL
+        );
+        INSERT OR IGNORE INTO te_sync (key, value) VALUES
+            ('change_seq', 0), ('applying', 0), ('published_seq', 0), ('base_revision', -1),
+            ('session_seq', 0), ('server_session_seq', -1);
+        ALTER TABLE diagnostic_sessions ADD COLUMN uuid TEXT;
+        ALTER TABLE diagnostic_sessions ADD COLUMN sync_pending INTEGER NOT NULL DEFAULT 0;
+        UPDATE diagnostic_sessions SET uuid = lower(hex(randomblob(16))) WHERE uuid IS NULL;
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_diagnostic_sessions_uuid ON diagnostic_sessions(uuid);
+        ALTER TABLE access_log ADD COLUMN uuid TEXT;
+        ALTER TABLE access_log ADD COLUMN sync_pending INTEGER NOT NULL DEFAULT 0;
+        UPDATE access_log SET uuid = lower(hex(randomblob(16))) WHERE uuid IS NULL;
+        CREATE INDEX IF NOT EXISTS ix_access_log_uuid ON access_log(uuid);
+        CREATE TABLE IF NOT EXISTS cached_users
+        (
+            backend_key TEXT NOT NULL,
+            id INTEGER NOT NULL,
+            username TEXT NOT NULL,
+            full_name TEXT,
+            role TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 1,
+            last_login TEXT,
+            verifier TEXT,
+            PRIMARY KEY(backend_key, id)
+        );
+        PRAGMA user_version = 6;
+        COMMIT;
+        )";
+
+        if(!executeSQL(db, migrationV6)){
+            executeSQL(db, "ROLLBACK;");
+            std::cout << "Migrazione database alla versione 6 fallita\n";
+            return false;
+        }
+        std::cout << "Database migrato alla versione 6\n";
+    }
+
+    return EnsureSyncTriggers(db);
+}
+
+/** @brief trigger per la sincronizzazione client/server (creati se mancano)
+*
+* - ogni modifica ai dati dell'addestratore incrementa te_sync.change_seq (revisione dei dati);
+* - ogni sessione diagnostica riceve un uuid; se creata o modificata localmente viene marcata da inviare
+*   (sync_pending) e incrementa te_sync.session_seq;
+* - durante l'applicazione di dati ricevuti (te_sync.applying = 1) i contatori non cambiano.
+*/
+bool EnsureSyncTriggers(sqlite3* db)
+{
+    std::string sql = "BEGIN TRANSACTION;\n";
+    for (const std::string& t : tesync::masterTables()) {
+        const char* ops[] = { "INSERT", "UPDATE", "DELETE" };
+        for (const char* op : ops) {
+            sql += std::string("CREATE TRIGGER IF NOT EXISTS te_change_") + t + "_" + op + " AFTER " + op + " ON " + t +
+                   " WHEN (SELECT value FROM te_sync WHERE key = 'applying') = 0"
+                   " BEGIN UPDATE te_sync SET value = value + 1 WHERE key = 'change_seq'; END;\n";
+        }
+    }
+    sql += R"(
+    CREATE TRIGGER IF NOT EXISTS te_session_insert AFTER INSERT ON diagnostic_sessions
+    BEGIN
+        UPDATE diagnostic_sessions
+            SET uuid = COALESCE(NEW.uuid, lower(hex(randomblob(16)))),
+                sync_pending = CASE WHEN (SELECT value FROM te_sync WHERE key = 'applying') = 0
+                                    THEN sync_pending + 1 ELSE sync_pending END
+            WHERE id = NEW.id;
+        UPDATE te_sync SET value = value + 1 WHERE key = 'session_seq';
+    END;
+    CREATE TRIGGER IF NOT EXISTS te_session_update
+        AFTER UPDATE OF alarm_code, operator_name, procedure_id, step_order, start_time, end_time, result,
+                        escalation_role, notes, user_id, path ON diagnostic_sessions
+    BEGIN
+        UPDATE diagnostic_sessions
+            SET sync_pending = CASE WHEN (SELECT value FROM te_sync WHERE key = 'applying') = 0
+                                    THEN sync_pending + 1 ELSE sync_pending END
+            WHERE id = NEW.id;
+        UPDATE te_sync SET value = value + 1 WHERE key = 'session_seq';
+    END;
+    CREATE TRIGGER IF NOT EXISTS te_access_insert AFTER INSERT ON access_log WHEN NEW.uuid IS NULL
+    BEGIN
+        UPDATE access_log SET uuid = lower(hex(randomblob(16))) WHERE id = NEW.id;
+    END;
+    COMMIT;
+    )";
+    if (!executeSQL(db, sql.c_str())) {
+        executeSQL(db, "ROLLBACK;");
+        std::cout << "Creazione dei trigger di sincronizzazione non riuscita\n";
+        return false;
+    }
     return true;
 }
 
@@ -1376,24 +1327,73 @@ std::filesystem::path GetExecutableDirectory()
 #endif
 }
 
+/** @brief apre il database del programma; in modalita' client e' la copia locale replica.sqlite */
+bool OpenDatabase(const std::string& path)
+{
+    if(sqlite3_open(path.c_str(), &database) != SQLITE_OK)
+    {
+        std::cout << "Errore apertura database\n";
+        fl_alert("Impossibile aprire il database:\n%s", path.c_str());
+        return false;
+    }
+    sqlite3_busy_timeout(database, 10000);      // server e sincronizzazione usano connessioni proprie
+    if(!appSettings.isClient() && !appSettings.isServer())
+        return true;
+    executeSQL(database, "PRAGMA journal_mode=WAL;");   // letture e scritture contemporanee di piu' connessioni
+    return true;
+}
+
+/** @brief imposta l'archivio credenziali secondo le impostazioni (usato all'avvio e da Impostazioni) */
+bool ConfigureCredentials(const AppSettings& s, std::string& error)
+{
+    if(s.isClient()){
+        credentials.configure(std::unique_ptr<CredentialBackend>(
+                                  new tesync::RemoteCredentialBackend(syncClient.remote, s.serverHost + ":" + std::to_string(s.port))),
+                              false, s.credentialKey(), database);
+        return true;
+    }
+    std::unique_ptr<CredentialBackend> backend = makeCredentialBackend(s, databasePath, error);
+    if(!backend) return false;
+    credentials.configure(std::move(backend), s.credBackend == CRED_LOCAL, s.credentialKey(), database);
+    return true;
+}
+
+#include "UiSettings.c"
+
 int main(int argc, char *argv[])
 {
     applyTheme();
+    Fl::lock();     // abilita Fl::awake() dai thread di rete
 
-    /**Autoinstradamento database nella stessa cartella dell'eseguibile
-    * @todo nelle prossime versioni aggiugere la possibilita' di aprire un altro database
-    */
-    databasePath = (GetExecutableDirectory() / "database.sqlite").string();
+    std::string warning;
+    loadSettings(appSettings, warning);
 
-    if(sqlite3_open(databasePath.c_str(), &database) != SQLITE_OK)
-    {
-        std::cout << "Errore apertura database\n";
-        fl_alert("Impossibile aprire il database:\n%s", databasePath.c_str());
+    /* database nella cartella dell'eseguibile:
+    *  - modalita' locale e server: database.sqlite
+    *  - modalita' client: replica.sqlite, copia locale sincronizzata con il server (lavoro offline) */
+    databasePath = (GetExecutableDirectory() / (appSettings.isClient() ? "replica.sqlite" : "database.sqlite")).string();
+
+    if(!OpenDatabase(databasePath))
         return -1;
-    }
 
     if(!InitDatabase())
         fl_alert("Aggiornamento dello schema del database non riuscito.\nControllare la console per i dettagli.");
+
+    std::string error;
+    if(appSettings.isClient()){
+        if(!syncClient.start(appSettings, databasePath, NotifySyncChange, error))
+            warning += "Modalita' client non avviata: " + error + "\n";
+    }
+    if(!ConfigureCredentials(appSettings, error)){
+        warning += "Archivio credenziali non disponibile (" + error + "): uso del database locale.\n";
+        AppSettings fallback = appSettings;
+        fallback.credBackend = CRED_LOCAL;
+        ConfigureCredentials(fallback, error);
+    }
+    if(appSettings.isServer()){
+        if(!syncServer.start(appSettings, databasePath, error))
+            warning += "Server non avviato: " + error + "\n";
+    }
 
     make_window();
     make_escalation_window();
@@ -1401,9 +1401,14 @@ int main(int argc, char *argv[])
     make_setup_window();
 
     InitUi();
+    InitSettingsUi();
 
-    // all'avvio: primo account addestratore se non ce n'e' nessuno, altrimenti login
-    if(countActiveTrainers(database) == 0)
+    if(!warning.empty())
+        fl_alert("%s", warning.c_str());
+
+    // all'avvio: primo account addestratore se l'archivio non ne ha nessuno, altrimenti login
+    int trainers = countActiveTrainers();
+    if(trainers == 0 && !appSettings.isClient())
         ShowSetup();
     else
         ShowLogin();
@@ -1413,8 +1418,12 @@ int main(int argc, char *argv[])
     // Chiude un'eventuale diagnostica lasciata aperta e registra l'uscita
     closeActiveSession("INTERROTTA");
     if(currentUser.loggedIn())
-        logAccess(database, currentUser.id, currentUser.username, "LOGOUT");
+        logAccess(currentUser.id, currentUser.username, "LOGOUT");
 
+    syncServer.stop();
+    syncClient.remote.clearSession();
+    syncClient.syncNow();           // ultimo invio di sessioni ed eventi, se il server risponde
+    syncClient.stop();
     sqlite3_close(database);
 
     return ret;

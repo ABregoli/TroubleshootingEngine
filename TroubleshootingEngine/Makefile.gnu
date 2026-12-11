@@ -54,10 +54,15 @@ endif
 # ---------------------------------------------------------------- piattaforma
 ifeq ($(OS),Windows_NT)
   EXE           := .exe
-  PLATFORM_LIBS := -lws2_32 -lgdiplus -lcomctl32 -lwinmm -lole32 -luuid -lgdi32 -lcomdlg32 -lwinspool
+  PLATFORM_LIBS := -lws2_32 -lodbc32 -lcrypt32 -lbcrypt -lgdiplus -lcomctl32 -lwinmm -lole32 -luuid -lgdi32 -lcomdlg32 -lwinspool
 else
   EXE           :=
   PLATFORM_LIBS := -lpthread
+  # archivio credenziali ODBC su Linux: solo se unixODBC e' installato (pacchetto unixodbc-dev)
+  ifneq ($(shell $(PKG_CONFIG) --exists odbc 2>/dev/null && echo yes),)
+    PLATFORM_LIBS   += $(shell $(PKG_CONFIG) --libs odbc)
+    EXTRA_CPPFLAGS  += -DTE_HAVE_ODBC=1 $(shell $(PKG_CONFIG) --cflags odbc)
+  endif
 endif
 
 BIN := $(BUILD_DIR)/$(TARGET)$(EXE)

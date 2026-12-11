@@ -108,7 +108,23 @@ L'interfaccia è definita in `UiTroubleshootingEngine.fl`. Dopo averla modificat
 rigenerare il codice con `cmake --build --preset vs2022-debug --target fluid`, `make -f Makefile.gnu fluid`
 oppure direttamente `fluid -c UiTroubleshootingEngine.fl`.
 
-## Server/client HTTP
+## Impostazioni, archivio credenziali esterno e client/server
 
-`ServerHttp.*`, `ClientHttp.cpp` e `WinTrib*Server.*` non fanno parte della build: vanno riscritti
-(vedi il documento di stato lavori).
+Le impostazioni stanno in `TroubleshootingEngine.ini`, accanto all'eseguibile, e si modificano dal pulsante
+**Impostazioni** nella barra in alto (visibile solo agli addestratori). Le password e la chiave di rete sono
+salvate protette con DPAPI di Windows (legate all'utente Windows: se il programma gira con un altro utente vanno
+reinserite).
+
+- **Archivio credenziali**: database locale (predefinito), file SQLite esterno (anche su percorso di rete) oppure
+  database ODBC (SQL Server, MySQL/MariaDB, PostgreSQL, Access...). Le tabelle `<prefisso>users` e
+  `<prefisso>access_log` vengono create automaticamente. Su Windows ODBC e' sempre disponibile (`odbc32`); su Linux
+  serve `unixodbc-dev` (CMake e Makefile lo rilevano da soli).
+- **Modalita' di rete**: `Solo locale`, `Server` (condivide `database.sqlite` sulla porta TCP indicata, predefinita
+  8765) o `Client` (lavora su `replica.sqlite`, copia locale sincronizzata, e funziona anche senza rete).
+  La modalita' di rete si applica al riavvio.
+
+Librerie di sistema aggiuntive su Windows: `ws2_32`, `odbc32`, `crypt32`, `bcrypt` (collegate con `#pragma comment`
+con MSVC, elencate in CMake e nel Makefile per MinGW).
+
+I vecchi file `ServerHttp.*`, `ClientHttp.cpp` e `WinTrib*Server.*` restano fuori dalla build: la nuova
+sincronizzazione e' in `Net.h` e `Sync.h`.

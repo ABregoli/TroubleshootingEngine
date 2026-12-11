@@ -42,3 +42,34 @@ struct Procedure
     std::string name;
     std::vector<ProcedureStep> steps;
 };
+
+
+/********************* utenti e accessi *********************/
+
+inline const char* ROLE_OPERATORE = "operatore";
+inline const char* ROLE_ADDESTRATORE = "addestratore";
+
+struct User
+{
+    int id = 0;
+    std::string username;
+    std::string fullName;
+    std::string role = "operatore";
+    bool active = true;
+    std::string lastLogin;
+    bool guest = false;             // accesso ospite: nessun account, solo diagnostica
+
+    bool isTrainer() const { return !guest && role == "addestratore"; }
+    bool loggedIn() const { return id > 0 || guest; }
+    std::string displayName() const { return fullName.empty() ? username : fullName; }
+};
+
+struct AccessEvent
+{
+    std::string timestamp;
+    std::string username;
+    std::string fullName;
+    std::string event;
+    int userId = 0;
+    std::string uuid;           // identificativo univoco (per non registrare due volte lo stesso evento)
+};

@@ -122,6 +122,12 @@ set(APP_SOURCES
 )
 set(APP_HEADERS
     Ui.c                        # incluso in fondo a Main.cpp: non va compilato da solo
+    UiSettings.c                # idem (menu Impostazioni, stato della rete)
+    Settings.h
+    Credentials.h
+    Crypto.h
+    Net.h
+    Sync.h
     SqlObj.h
     UiTable.h
     Auth.h
@@ -130,7 +136,7 @@ set(APP_HEADERS
     UiTroubleshootingEngine.h
     UiTroubleshootingEngine.fl
 )
-set_source_files_properties(Ui.c UiTroubleshootingEngine.fl PROPERTIES HEADER_FILE_ONLY ON)
+set_source_files_properties(Ui.c UiSettings.c UiTroubleshootingEngine.fl PROPERTIES HEADER_FILE_ONLY ON)
 
 add_executable(TroubleshootingEngine ${APP_SOURCES} ${APP_HEADERS})
 
@@ -139,12 +145,23 @@ target_link_libraries(TroubleshootingEngine PRIVATE fltk_deps SQLite::SQLite3)
 
 if(WIN32)
     target_compile_definitions(TroubleshootingEngine PRIVATE WIN32 _CONSOLE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+    # odbc32: archivio credenziali ODBC; crypt32: protezione dei segreti (DPAPI); bcrypt: numeri casuali
     target_link_libraries(TroubleshootingEngine PRIVATE
         ws2_32 wsock32 gdiplus comctl32 winmm glu32 opengl32
-        user32 gdi32 ole32 oleaut32 uuid comdlg32 shell32 advapi32 winspool)
+        user32 gdi32 ole32 oleaut32 uuid comdlg32 shell32 advapi32 winspool
+        odbc32 crypt32 bcrypt)
 else()
     find_package(Threads REQUIRED)
     target_link_libraries(TroubleshootingEngine PRIVATE Threads::Threads)
+    # ODBC su Linux e' facoltativo (unixODBC: pacchetto unixodbc-dev)
+    find_package(ODBC QUIET)
+    if(ODBC_FOUND)
+        message(STATUS "ODBC: ${ODBC_LIBRARIES} (archivio credenziali ODBC disponibile)")
+        target_compile_definitions(TroubleshootingEngine PRIVATE TE_HAVE_ODBC=1)
+        target_link_libraries(TroubleshootingEngine PRIVATE ODBC::ODBC)
+    else()
+        message(STATUS "ODBC non trovato: archivio credenziali ODBC non disponibile (installare unixodbc-dev)")
+    endif()
 endif()
 
 if(MSVC)
@@ -186,8 +203,13 @@ else()
     find_program(FLUID_EXECUTABLE NAMES fluid fluid-cmd HINTS ${_fluid_hints})
     set(FLUID_COMMAND ${FLUID_EXECUTABLE})
 endif()
+# (con FLTK 1.4 installato via CMake il nome "fluid" e' gia' un alias importato: si usa "fluid-ui")
+set(_fluid_target fluid)
+if(TARGET fluid)
+    set(_fluid_target fluid-ui)
+endif()
 if(FLUID_COMMAND)
-    add_custom_target(fluid
+    add_custom_target(${_fluid_target}
         COMMAND ${FLUID_COMMAND} -c UiTroubleshootingEngine.fl
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         COMMENT "Rigenerazione di UiTroubleshootingEngine.cpp/.h con fluid")
