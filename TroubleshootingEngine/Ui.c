@@ -15,6 +15,11 @@
 ************************ STATO ***************************
 *********************************************************/
 
+// definiti in UiSettings.c (incluso dopo questo file)
+extern Fl_Button* settingsButton;
+void HideSettingsWindow();
+void UpdateNetworkStatus();
+
 // diagnostica in corso (pagina Diagnostica)
 int currentProcedureId = 0;
 int currentStep = 1;
@@ -1566,6 +1571,10 @@ const char* accessEventLabel(const std::string& event)
     if (event == "LOGOUT") return "Uscita";
     if (event == "LOGIN_FALLITO") return "Accesso fallito";
     if (event == "LOGIN_OSPITE") return "Accesso ospite";
+    if (event == "LOGIN_OFFLINE") return "Accesso offline";
+    if (event == "PUBBLICAZIONE") return "Pubblicazione dati";
+    if (event == "PUBBLICAZIONE_FORZATA") return "Pubblicazione forzata";
+    if (event == "IMPOSTAZIONI") return "Impostazioni modificate";
     return event.c_str();
 }
 
@@ -1592,9 +1601,12 @@ void showUserForm(const User& user)
 
 void refreshUsers(int selectId)
 {
+    // la gestione degli utenti richiede l'archivio credenziali raggiungibile
+    bool canManage = credentials.canManage();
+    if (canManage) userForm->activate(); else userForm->deactivate();
     usersBrowser->clear();
     User selected; selected.id = 0;
-    for (const User& u : listUsers(database)) {
+    for (const User& u : listUsers()) {
         std::string line = u.username + "   -   " + u.displayName() + "   [" + roleLabel(u.role) + "]";
         if (!u.active) line += "  (disattivato)";
         browserAdd(usersBrowser, line, u.id);
@@ -1603,8 +1615,14 @@ void refreshUsers(int selectId)
     browserSelectId(usersBrowser, selected.id);
     showUserForm(selected);
 
+    if (!canManage) {
+        std::string info = "Archivio credenziali non raggiungibile (" + credentials.describe() +
+                           "): elenco dalla cache locale, modifiche non disponibili";
+        userEditInfo->copy_label(info.c_str());
+    }
+
     accessLogBrowser->clear();
-    for (const AccessEvent& e : listAccessLog(database, 200)) {
+    for (const AccessEvent& e : listAccessLog(200)) {
         std::string who = e.username;
         if (!e.fullName.empty()) who += " - " + e.fullName;
         std::string line = e.timestamp + "\t" + accessEventLabel(e.event) + "\t" + who;
@@ -1616,7 +1634,7 @@ extern void OnUsersSelect(Fl_Hold_Browser*, void*)
 {
     int id = browserSelectedId(usersBrowser);
     if (id <= 0) return;
-    showUserForm(findUserById(database, id));
+    showUserForm(findUserById(id));
 }
 
 extern void OnUserNew(Fl_Button*, void*)
@@ -1643,7 +1661,7 @@ extern void OnUserSave(Fl_Button*, void*)
         return;
     }
 
-    User existing = findUserByName(database, user.username);
+    User existing = findUserByName(user.username);
     if (existing.id != 0 && existing.id != user.id) {
         fl_alert("Il nome utente %s e' gia' in uso", user.username.c_str());
         return;
@@ -1661,7 +1679,7 @@ extern void OnUserSave(Fl_Button*, void*)
     }
 
     if (user.id != 0) {
-        User before = findUserById(database, user.id);
+        User before = findUserById(user.id);
         bool wasActiveTrainer = before.active && before.isTrainer();
         bool staysActiveTrainer = user.active && user.isTrainer();
 
@@ -1669,7 +1687,7 @@ extern void OnUserSave(Fl_Button*, void*)
             fl_alert("Non puoi disattivare il tuo account ne' togliergli il ruolo di addestratore");
             return;
         }
-        if (wasActiveTrainer && !staysActiveTrainer && countActiveTrainers(database) <= 1) {
+        if (wasActiveTrainer && !staysActiveTrainer && countActiveTrainers() <= 1) {
             fl_alert("Deve restare almeno un addestratore attivo");
             return;
         }
@@ -1677,12 +1695,12 @@ extern void OnUserSave(Fl_Button*, void*)
 
     bool ok;
     if (user.id == 0)
-        ok = createUser(database, user, password);
+        ok = createUser(user, password);
     else
-        ok = updateUser(database, user) && (password.empty() || setUserPassword(database, user.id, password));
+        ok = updateUser(user) && (password.empty() || setUserPassword(user.id, password));
 
     if (!ok) {
-        fl_alert("Errore nel salvataggio dell'utente: %s", sqlite3_errmsg(database));
+        fl_alert("Errore nel salvataggio dell'utente: %s", credError());
         return;
     }
 
@@ -1724,6 +1742,9 @@ void applyRoleUi()
         if (trainer) b->show(); else b->hide();
     }
 
+    if (trainer) settingsButton->show(); else settingsButton->hide();
+    settingsButton->color(bar);
+
     std::string who = currentUser.displayName() + "\n" + (currentUser.guest ? std::string("Ospite") : roleLabel(currentUser.role));
     userBox->copy_label(who.c_str());
 
@@ -1738,7 +1759,8 @@ void applyRoleUi()
         selectedAdminAlarmId = 0;
         refreshAlarmsAdmin(0);
         showPage(pageAllarmi, navAllarmi);
-        setStatus("Modalita' addestramento - %s - database: %s", currentUser.displayName().c_str(), databasePath.c_str());
+        setStatus("Modalita' addestramento - %s - database: %s - credenziali: %s", currentUser.displayName().c_str(),
+                  databasePath.c_str(), credentials.describe().c_str());
     }
     else {
         showPage(pageDiagnostica, navDiagnostica);
@@ -1768,7 +1790,7 @@ void fillLoginAccounts(int selectId)
 {
     loginAccountBrowser->clear();
     int count = 0;
-    for (const User& u : listUsers(database)) {
+    for (const User& u : listUsers()) {
         if (!u.active || u.role != loginRole) continue;
         std::string line = u.displayName();
         if (!u.fullName.empty()) line += "   (" + u.username + ")";
@@ -1779,7 +1801,13 @@ void fillLoginAccounts(int selectId)
     if (loginAccountBrowser->value() == 0 && count == 1)
         loginAccountBrowser->value(1);    // un solo account: gia' selezionato
 
-    loginMessageBox->copy_label(count == 0 ? "Nessun account attivo con questo ruolo" : "");
+    if (count > 0)
+        loginMessageBox->copy_label("");
+    else if (!credentials.online())
+        loginMessageBox->copy_label(appSettings.isClient() ? "Server non raggiungibile e nessun account usato su questo PC"
+                                                           : "Archivio credenziali non raggiungibile");
+    else
+        loginMessageBox->copy_label("Nessun account attivo con questo ruolo");
 }
 
 void setLoginRole(const std::string& role, int selectId)
@@ -1815,7 +1843,7 @@ void ShowLogin()
 {
     // ripropone ruolo e account dell'ultimo utente, se ancora attivo
     User last; last.id = 0;
-    if (loginPreselectUserId > 0) last = findUserById(database, loginPreselectUserId);
+    if (loginPreselectUserId > 0) last = findUserById(loginPreselectUserId);
     std::string role = (last.id > 0 && last.active) ? last.role : loginRole;
 
     setLoginRole(role, last.active ? last.id : 0);
@@ -1852,11 +1880,12 @@ void doLogin()
         return;
     }
 
-    User selected = findUserById(database, accountId);
+    User selected = findUserById(accountId);
 
     User user;
     std::string message;
-    if (selected.id == 0 || !verifyLogin(database, selected.username, password, user, message)) {
+    bool offlineLogin = false;
+    if (selected.id == 0 || !credentials.verifyLogin(selected.username, password, user, message, offlineLogin)) {
         loginMessageBox->copy_label(message.empty() ? "Account non trovato" : message.c_str());
         loginPasswordInput->value("");
         loginPasswordInput->take_focus();
@@ -1866,7 +1895,7 @@ void doLogin()
 
     // il ruolo dell'account deve corrispondere a quello scelto
     if (user.role != loginRole) {
-        logAccess(database, user.id, user.username, "LOGOUT");
+        logAccess(user.id, user.username, "LOGOUT");
         loginMessageBox->copy_label("Il ruolo dell'account non corrisponde a quello selezionato");
         fillLoginAccounts(0);
         loginWindow->redraw();
@@ -1881,6 +1910,13 @@ void doLogin()
     applyRoleUi();
     if (!operatorWindow->shown()) operatorWindow->show();
     loginWindow->hide();
+
+    if (offlineLogin)
+        setStatus("Accesso offline (%s non raggiungibile): gestione utenti non disponibile fino al ritorno della connessione",
+                  credentials.describe().c_str());
+    if (appSettings.isClient()) syncClient.syncNow();
+    credentials.flushAccessQueue();
+    UpdateNetworkStatus();
 }
 
 extern void OnLoginButton(Fl_Button*, void*) { doLogin(); }
@@ -1899,7 +1935,7 @@ extern void OnLoginGuest(Fl_Button*, void*)
     guest.username = name.empty() ? "ospite" : "ospite (" + name + ")";
     guest.fullName = name.empty() ? "Ospite" : "Ospite - " + name;
 
-    logAccess(database, 0, guest.username, "LOGIN_OSPITE");
+    logAccess(0, guest.username, "LOGIN_OSPITE");
 
     currentUser = guest;
     loginPreselectUserId = 0;
@@ -1945,19 +1981,19 @@ extern void OnSetupCreate(Fl_Button*, void*)
         return;
     }
 
-    User existing = findUserByName(database, user.username);
+    User existing = findUserByName(user.username);
     bool ok;
     if (existing.id != 0) {
         // l'account esiste ma non e' un addestratore attivo: viene promosso e riattivato
         user.id = existing.id;
-        ok = updateUser(database, user) && setUserPassword(database, user.id, password);
+        ok = updateUser(user) && setUserPassword(user.id, password);
     }
     else {
-        ok = createUser(database, user, password);
+        ok = createUser(user, password);
     }
 
     if (!ok) {
-        fl_alert("Errore nella creazione dell'account: %s", sqlite3_errmsg(database));
+        fl_alert("Errore nella creazione dell'account: %s", credError());
         return;
     }
 
@@ -1995,9 +2031,15 @@ bool confirmLeaveDiagnostic()
 void endUserSession()
 {
     if (currentUser.loggedIn())
-        logAccess(database, currentUser.id, currentUser.username, "LOGOUT");
+        logAccess(currentUser.id, currentUser.username, "LOGOUT");
     currentUser = User();
     currentUser.id = 0;
+    HideSettingsWindow();
+    if (appSettings.isClient()) {
+        if (syncClient.remote.reachable) syncClient.remote.logout();
+        else syncClient.remote.clearSession();
+        syncClient.syncNow();
+    }
 }
 
 extern void OnLogout(Fl_Button*, void*)
